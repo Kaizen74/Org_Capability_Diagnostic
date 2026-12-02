@@ -1,17 +1,17 @@
 # Graph Report - Org_Capability_Diagnostic  (2026-12-02)
 
 ## Corpus Check
-- 41 files · ~170,984 words
+- 41 files · ~171,616 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .css 1, .csv 1)
 
 ## Summary
-- 944 nodes · 1471 edges · 40 communities (35 shown, 5 thin omitted)
+- 946 nodes · 1473 edges · 40 communities (35 shown, 5 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 77 edges (avg confidence: 0.83)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5792533e`
+- Built from commit: `96f541e9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -62,11 +62,11 @@
 2. `toast()` - 33 edges
 3. `esc()` - 26 edges
 4. `Project State — Capability Compass` - 20 edges
-5. `nowIso()` - 17 edges
-6. `readoutModel()` - 17 edges
-7. `renderView()` - 16 edges
-8. `validateState()` - 16 edges
-9. `Capability Compass — Plain-Language Guide` - 16 edges
+5. `Capability Compass — Plain-Language Guide` - 17 edges
+6. `nowIso()` - 17 edges
+7. `readoutModel()` - 17 edges
+8. `renderView()` - 16 edges
+9. `validateState()` - 16 edges
 10. `openClusterModal()` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -116,7 +116,7 @@ Nodes (22): versionHasScores(), buildHandoffPacket(), cellRef(), clusterMoney(),
 
 ### Community 7 - "Capability Compass — Organizational Capability Diagnostic"
 Cohesion: 0.06
-Nodes (31): 1. One ID scheme, 2. One evidence grammar, 3. The packet, 4. What each app takes, and where it goes, 5. Coming back: the return file, 5a. Countries, 6. Changing this format, 7. Country samples (+23 more)
+Nodes (32): 1. One ID scheme, 2. One evidence grammar, 3. The packet, 4. What each app takes, and where it goes, 4a. Stages of a value stream (added 2026-12-02, change request CC1 from Process Map Studio), 5. Coming back: the return file, 5a. Countries, 6. Changing this format (+24 more)
 
 ### Community 8 - "Capability Compass — Product Requirements Document v3.0"
 Cohesion: 0.12
@@ -147,8 +147,8 @@ Cohesion: 0.22
 Nodes (8): Capability Dashboard Data-Viz Skill — v2, Chart-type selection, Interaction patterns, Layout, Palette, The quadruple encoding rule (unchanged, non-negotiable), Trajectory grammar (new), What changed from v1
 
 ### Community 16 - "Capability Compass — Plain-Language Guide"
-Cohesion: 0.12
-Nodes (16): A first real diagnostic, step by step, Before you present it, Capability Compass — Plain-Language Guide, Current state across countries, Five questions EXCO asks of every unit (added 25 November 2026), Handing off to the other three apps, Ideas worth understanding, If something goes wrong (+8 more)
+Cohesion: 0.11
+Nodes (17): A first real diagnostic, step by step, Before you present it, Capability Compass — Plain-Language Guide, Current state across countries, Five questions EXCO asks of every unit (added 25 November 2026), Handing off to the other three apps, Ideas worth understanding, If something goes wrong (+9 more)
 
 ### Community 17 - "Project State — Capability Compass"
 Cohesion: 0.10
@@ -228,14 +228,14 @@ Nodes (4): econScale(), econSuggestions(), parseStructureText(), unitStructure()
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `RFC-4180`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 555 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 557 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `cellAssessed()` connect `engine.js` to `make_country_samples.js`, `app.js`, `current.js`, `handoff.js`?**
-  _High betweenness centrality (0.179) - this node is a cross-community bridge._
+  _High betweenness centrality (0.178) - this node is a cross-community bridge._
 - **What connects `RFC-4180` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `contract_test.js` be split into smaller, more focused modules?**

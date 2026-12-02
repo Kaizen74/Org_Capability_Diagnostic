@@ -41,10 +41,11 @@ An ID is a prefix and a number. The number is never reused inside a workspace, s
 | `H n` | Operating-model hypothesis | Org Modeling |
 | `V n` | Difference between two countries' published maps of the same process | Process Map Studio |
 | `SOP-nn` | An SOP or manual in an engagement's sources (added 2026-11-25) | Process Map Studio |
+| `ST-n` | A stage of a value stream, written with it: `VS-02 ST-1`. Never reused within its value stream (added 2026-12-02, CC1) | Compass |
 | `RF-nn` | A role family, defined once for the whole org file, so the same in every unit (added 2026-11-26) | Org Modeling |
 | `T-nnn` | Task | Workbench |
 
-The last eight are reserved so the Compass never mints a clashing prefix. Process Map Studio already gives discrepancies codes that are never reused (`X1`, `X2`…).
+The prefixes minted by other apps are reserved so the Compass never mints a clashing prefix. Process Map Studio already gives discrepancies codes that are never reused (`X1`, `X2`…).
 
 ## 2. One evidence grammar
 
@@ -190,6 +191,10 @@ What the Compass does with it:
 5. Uses the findings on pages 3 to 5 of the EXCO readout. A finding whose words concern who decides, approves or holds authority goes to "Who really decides"; structure, role and knowledge-risk findings go to "Which roles exist where"; the rest go to "How work really runs".
 
 Samples, all fictional: `docs/samples/countries/belmar_return_org_modeling.json` and `docs/samples/countries/belmar_return_process_map_studio.json`. They are checked by the Compass's contract test, so they always import.
+
+## 4a. Stages of a value stream (added 2026-12-02, change request CC1 from Process Map Studio)
+
+`pilots[]` may carry `stages: [{ ref, name, order, starts_when, ends_when }]`, 0 to 7 of them, in order; `for_apps.process_map_studio.engagements[]` repeats them with `pilot_ref`. Set once in the home unit (Hand-off → Stages), copied to every unit, and brought in later through Review frame changes (additions, renames and moves; never deletions). A packet without stages is valid. These are the stages Process Map Studio maps one at a time; the value chain's money stages are a different thing.
 
 ## 5a. Countries
 

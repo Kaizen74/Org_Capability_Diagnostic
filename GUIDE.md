@@ -82,6 +82,11 @@ The readout is organised around four design choices. Each page says which it ser
 
 Ask each unit for its evidence pack on day one: the org file, one mapped value stream with its SOPs, Finance's revenue and cost for one snapshot date, and the three data-and-systems facts.
 
+## Stages of a value stream, and the design brief (added 2 December 2026)
+
+- **Stages:** on Hand-off, a piloted value stream has a **Stages** button. In the home unit, set 3 to 7 stages in order (with optional "starts when" and "ends when"). Each gets an ID (`ST-1`, `ST-2`…) that is never reused. Every unit receives them and shows them read-only; bring later changes in with **Review frame changes**. Process Map Studio lists them on its Setup from the hand-off file.
+- **Design brief:** readout page 6 ends with what design starts from. Open **Set the design brief** and give, for each design choice, where the units sit today, the industry norm and the leapfrog ambition (0 to 100, your judgement), and the practice worth scaling. Fixed constraints (differences classed Required), hypotheses (from Org Modeling and Process Map Studio) and the baseline the scoreboard will track are assembled for you.
+
 ## Current state across countries
 
 Use this before any design work, to answer four questions: which roles exist, who really decides, how work really runs, and how all of that differs from one country to the next.

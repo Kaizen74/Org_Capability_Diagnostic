@@ -98,7 +98,7 @@ Owner approved A, B and D (2026-11-25) after a review of the five questions (dec
 Change request CC1 from Process Map Studio (its DECISIONS 116, 129), approved by the owner; and the readout to match the board's design brief. CC2 (one row per common step on page 5) deferred: page 5 has no room without dropping something.
 - [x] K1 — Stages per value stream in the frame (3 to 7, `ST-n` never reused, home unit only), Review frame changes, packet `pilots[].stages` and `for_apps.process_map_studio.engagements[].stages`, validation, samples.
 - [x] K2 — Design brief on readout page 6 (bars per design choice typed by the owner; constraints, hypotheses and baseline assembled; practice to scale typed); six printed pages kept.
-- [ ] K3 — Checks, shared format, guide, decisions, board; final mock test.
+- [x] K3 — Checks, shared format, guide, decisions, board; final mock test.
 
 ## This session (2026-11-26) — calibrated round: design choices, data backbone, decisions, role families
 
