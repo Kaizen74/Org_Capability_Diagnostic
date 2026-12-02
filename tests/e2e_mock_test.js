@@ -873,6 +873,30 @@ function check(name, cond) {
   check("the hand-off packet downloads as <engagement key>_compass_handoff.json",
     !!pkFile && pkFile.suggestedFilename() === "meridian_compass_handoff.json");
   check("the downloaded packet passes its contract", await page.evaluate(p => validateHandoffPacket(p).length === 0, pk));
+  check("the packet carries each piloted value stream's stages, in order",
+    (pk.pilots || []).some(p => p.ref === "VS-02" && (p.stages || []).map(x => x.ref).join() === "ST-1,ST-2,ST-3"));
+  /* ---- CC1: stages of a value stream, set in the home unit ---- */
+  await page.click('[data-stages="VS-02"]');
+  await page.waitForTimeout(300);
+  check("the home unit's Stages dialog lists VS-02's stages and can add more",
+    await page.locator(".st-table tbody tr").count() === 3 && await page.locator("#st-new").count() === 1);
+  for (const n of ["Check the cover", "Pay the hours", "Review the month", "Plan the next roster"]) {
+    await page.fill("#st-new", n); await page.click("#st-add"); await page.waitForTimeout(150);
+  }
+  await page.fill("#st-new", "One too many"); await page.click("#st-add"); await page.waitForTimeout(150);
+  check("an eighth stage is refused, in plain words",
+    await page.evaluate(() => state.vsStages["VS-02"].list.length) === 7 && (await page.locator("#toast").textContent()).includes("at most 7 stages"));
+  await page.fill('[data-st-f="ST-1|name"]', "Forecast the demand");
+  await page.locator('[data-st-f="ST-1|name"]').dispatchEvent("change");
+  await page.waitForTimeout(200);
+  check("renaming a stage keeps its ref, and is logged", await page.evaluate(() => state.vsStages["VS-02"].list[0].ref === "ST-1" && state.vsStages["VS-02"].list[0].name === "Forecast the demand" && /\(ST-1 kept\)/.test(state.changeLog.slice(-1)[0].rationale)));
+  for (const r of ["ST-7", "ST-6", "ST-5", "ST-4"]) { page.once("dialog", d => d.accept()); await page.click(`[data-st-del="${r}"]`); await page.waitForTimeout(150); }
+  await page.fill("#st-new", "Pay the hours"); await page.click("#st-add"); await page.waitForTimeout(150);
+  check("a removed ref is never reused: the next stage is ST-8", await page.evaluate(() => state.vsStages["VS-02"].list.map(x => x.ref).join() === "ST-1,ST-2,ST-3,ST-8"));
+  page.once("dialog", d => d.accept()); await page.click('[data-st-del="ST-8"]'); await page.waitForTimeout(150);
+  await page.click("#st-close");
+  await page.waitForTimeout(250);
+  check("the Hand-off row counts the stages", (await page.locator('[data-stages="VS-02"]').textContent()).includes("Stages (3)"));
   check("PRIVACY: the packet holds no API key although one is set in this browser",
     !/apiKey|api_key|sk-ant/.test(pkRaw) && await page.evaluate(() => getApiConfig().apiKey === "mock"));
   check("PRIVACY: the packet holds no uploaded document text although eight documents are loaded",
@@ -1541,6 +1565,21 @@ function check(name, cond) {
   await page.click('.tab[data-view="current"]');
   await page.click('[data-cs-tab="findings"]');
   await page.waitForTimeout(300);
+  /* ---- CC1 in a unit: stages are read-only, brought in from the home unit ---- */
+  await page.click('.tab[data-view="handoff"]');
+  await page.waitForTimeout(300);
+  await page.click('[data-stages="VS-01"]');
+  await page.waitForTimeout(300);
+  check("in a unit, the Stages dialog shows the home unit's stages read-only, with the same refs",
+    await page.locator(".st-table tbody tr").count() === 3 && await page.locator("#st-new").count() === 0 &&
+    (await page.locator("#modal").textContent()).includes("Set in the home unit") && (await page.locator(".st-table").textContent()).includes("ST-2") && (await page.locator(".st-table").textContent()).includes("Price and approve"));
+  await page.click("#st-close");
+  await page.waitForTimeout(200);
+  await page.click('.tab[data-view="current"]');
+  await page.click('[data-cs-tab="findings"]');
+  await page.waitForTimeout(300);
+  check("the value stream on the Findings tab shows its stages", (await page.locator("#cs-proc").textContent()).includes("Request and qualify"));
+
   /* ---- Calibrated round: data backbone, typed decisions, role families ---- */
   check("the unit's data-and-systems facts show and can be changed",
     (await page.locator("#df-eawb").inputValue()) === "61" && (await page.locator("#df-cargo").inputValue()).includes("Legacy hub system"));
@@ -1657,6 +1696,22 @@ function check(name, cond) {
   check("page 3 includes the decision typed by hand, marked as entered by the owner", p3t.includes("Approve a local deviation") && p3t.includes("14 days to decide"));
   check("page 4 warns where reporting lines are incomplete", p4t.includes("Reporting lines incomplete in Caldera"));
   check("page 1 adds revenue per unit of volume", p1t.includes("Revenue per unit of volume"));
+  const p6t = await page.locator(".ro-page").nth(5).textContent();
+  check("page 6 ends with the design brief: bars per design choice, constraints, practice, hypotheses and baseline",
+    p6t.includes("The design brief: what design starts from") && await page.locator(".ro-page").nth(5).locator(".br-row").count() === 4 &&
+    ["Fixed constraints (Required)", "Proven practice to scale", "Hypotheses to test in design", "Baseline the scoreboard will track"].every(t => p6t.includes(t)) &&
+    p6t.includes("Belmar's reusable bid pack") && p6t.includes("Average level: Arden"));
+  await page.evaluate(() => { document.querySelector(".br-edit").open = true; });
+  await page.fill('[data-brief="4|today"]', "130");
+  await page.locator('[data-brief="4|today"]').dispatchEvent("change");
+  await page.waitForTimeout(300);
+  check("a brief value above 100 is refused", await page.evaluate(() => state.comparison.brief.choices[4].today === 25));
+  await page.fill('[data-brief="4|today"]', "30");
+  await page.locator('[data-brief="4|today"]').dispatchEvent("change");
+  await page.waitForTimeout(400);
+  check("the brief is the owner's to set, and is shared with every unit of the frame",
+    await page.evaluate(() => state.comparison.brief.choices[4].today === 30 && wsSharedRead(state.frameId).brief.choices[4].today === 30) &&
+    (await page.locator(".ro-page").nth(5).locator(".br-row").nth(3).locator(".br-now").getAttribute("style")).includes("30%"));
   check("page 4 lines up head-count, layers and spans per unit, highest and lowest marked",
     p4t.includes("Spans and layers") && p4t.includes("Layers") && p4t.includes("▲") && p4t.includes("1,240") && p4t.includes("560"));
   await page.click('.tab[data-view="current"]');

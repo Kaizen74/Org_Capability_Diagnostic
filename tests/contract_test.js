@@ -1388,5 +1388,55 @@ checkOk("a role family finding keeps only its head-count and job titles", JSON.s
 check("a corrected role-family head-count conforms (found by the browser check)", schema.validateState(jBel2));
 checkOk("a corrected head-count that is not a number is refused", (() => { const b = JSON.parse(JSON.stringify(jBel2)); b.returns.find(r => r.findings.some(f => f.kind === "role_family")).findings.find(f => f.ref === "RF-03").owner_edit = { headcount: "two" }; return schema.validateState(b).length === 1; })());
 
+// ---- 52. Stages of a value stream (CC1) and the design brief ----
+const kHome = JSON.parse(JSON.stringify(jHome)); kHome.frameHomeId = ""; kHome.vsStages = {}; put("__kh", kHome);
+const kUnitBefore = run("frameCopy(__kh, 'Dorne', 'DO')");   // a unit made before any stage was set
+const addRes = run(`(() => { const r = []; ["Accept and secure", "Build and load", "Store"].forEach(n => r.push(addStage(__kh, "VS-02", n))); return r; })()`);
+checkOk("three stages are added to VS-02 with refs ST-1 to ST-3", addRes.every(x => x === "") && run("stagesOf(__kh, 'VS-02')").map(x => x.ref + ":" + x.order).join() === "ST-1:1,ST-2:2,ST-3:3");
+checkOk("an eighth stage is refused, in plain words",
+  run(`(() => { const t = JSON.parse(JSON.stringify(__kh)); ["A", "B", "C", "D"].forEach(n => addStage(t, "VS-02", n)); return [t.vsStages["VS-02"].list.length, addStage(t, "VS-02", "Eighth")]; })()`).join("|") === "7|A value stream has at most 7 stages. Merge two stages before adding another.");
+checkOk("a stage needs a name and a value stream", run("addStage(__kh, 'VS-02', '  ')") === "A stage needs a name." && run("addStage(__kh, 'CAP-01', 'X')") === "Choose a value stream first.");
+const kRen = run(`(() => { const t = JSON.parse(JSON.stringify(__kh)); t.vsStages["VS-02"].list[0].name = "Accept, check and secure"; removeStage(t, "VS-02", "ST-3"); addStage(t, "VS-02", "Release and extend"); return t; })()`);
+checkOk("renaming keeps the ref; a removed ref is never reused", kRen.vsStages["VS-02"].list.map(x => x.ref + " " + x.name).join("|") === "ST-1 Accept, check and secure|ST-2 Build and load|ST-4 Release and extend");
+checkOk("moving a stage changes its order, not its ref", run(`(() => { const t = JSON.parse(JSON.stringify(__kh)); moveStage(t, "VS-02", "ST-3", -1); moveStage(t, "VS-02", "ST-3", -1); return stagesOf(t, "VS-02").map(x => x.ref + ":" + x.order).join(); })()`) === "ST-3:1,ST-1:2,ST-2:3");
+check("a unit with stages conforms to the contract", schema.validateState(run("__kh")));
+checkOk("the contract refuses a reused or duplicated stage ref",
+  schema.validateState(Object.assign({}, kHome, { vsStages: { "VS-02": { seq: 1, list: [{ ref: "ST-1", name: "A" }, { ref: "ST-2", name: "B" }] } } })).length === 1 &&
+  schema.validateState(Object.assign({}, kHome, { vsStages: { "VS-02": { seq: 2, list: [{ ref: "ST-1", name: "A" }, { ref: "ST-1", name: "B" }] } } })).length === 1);
+put("__kub", kUnitBefore);
+const kDiff = run("frameDiff(__kh, __kub)").filter(x => /^st/.test(x.key));
+checkOk("a unit made before the stages were set sees each as a frame change", kDiff.map(x => x.key).join() === "st+VS-02|ST-1,st+VS-02|ST-2,st+VS-02|ST-3");
+put("__kk", kDiff.map(x => x.key));
+const kApplied = run("applyFrameChanges(JSON.parse(JSON.stringify(__kub)), __kh, __kk)");
+checkOk("after Review frame changes the unit has VS-02's three stages with the same refs, in order", run("stagesOf(" + JSON.stringify(kApplied) + ", 'VS-02')").map(x => x.ref + " " + x.name).join("|") === "ST-1 Accept and secure|ST-2 Build and load|ST-3 Store");
+const kHome2 = run(`(() => { const t = JSON.parse(JSON.stringify(__kh)); t.vsStages["VS-02"].list[1].name = "Build, load and check"; moveStage(t, "VS-02", "ST-3", -1); return t; })()`);
+put("__kh2", kHome2); put("__ka", kApplied);
+const kDiff2 = run("frameDiff(__kh2, __ka)").filter(x => /^st/.test(x.key));
+put("__kk2", kDiff2.map(x => x.key));
+const kApplied2 = run("applyFrameChanges(JSON.parse(JSON.stringify(__ka)), __kh2, __kk2)");
+checkOk("a rename and a move in the home unit come in as frame changes; refs stay the same",
+  kDiff2.every(x => x.kind === "Stage renamed or moved") && run("stagesOf(" + JSON.stringify(kApplied2) + ", 'VS-02')").map(x => x.ref + " " + x.name).join("|") === "ST-1 Accept and secure|ST-3 Store|ST-2 Build, load and check");
+checkOk("a unit is not the home unit, so its stages are read-only there", run("isHomeUnit(__kh)") === true && run("isHomeUnit(Object.assign({}, __kub, { workspaceId: 'ws_x', frameHomeId: 'ws_home' }))") === false);
+const kPkt = run("buildHandoffPacket(__kh)");
+const kP = kPkt.pilots.find(p => p.ref === "VS-02");
+checkOk("the packet carries pilots[].stages in order, and Process Map Studio's block repeats them",
+  kP && kP.stages.map(x => x.ref + ":" + x.order + ":" + x.name).join("|") === "ST-1:1:Accept and secure|ST-2:2:Build and load|ST-3:3:Store" &&
+  JSON.stringify(kPkt.for_apps.process_map_studio.engagements.find(g => g.pilot_ref === "VS-02").stages) === JSON.stringify(kP.stages));
+check("validateHandoffPacket accepts a packet with stages", schema.validateHandoffPacket(kPkt));
+check("a packet without stages still validates", schema.validateHandoffPacket((() => { const p = JSON.parse(JSON.stringify(kPkt)); p.pilots.forEach(x => delete x.stages); return p; })()));
+checkOk("validateHandoffPacket refuses an eighth stage or a stage with no name",
+  schema.validateStageList([1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ ref: "ST-" + n, name: "S" + n })), "x").length === 1 && schema.validateStageList([{ ref: "ST-1", name: "" }], "x").length === 1);
+checkOk("the brief text for Process Map Studio lists the stages", run("handoffBrief(buildHandoffPacket(__kh), 'process_map_studio')").includes("Stages (Setup → Stages and common steps): ST-1 Accept and secure · ST-2 Build and load · ST-3 Store"));
+const bSample = readJson("belmar_compass_handoff.json");
+checkOk("the fictional samples carry stages (rebuilt by make_country_samples.js)", bSample.pilots.some(p => (p.stages || []).length === 3) && schema.validateHandoffPacket(bSample).length === 0);
+// Design brief
+const kb = run("ensureBrief({ brief: { choices: { 1: { today: 40, norm: 140, ambition: 85, note: ' x ' }, 7: { today: 1 } }, practice: 'A' } })");
+checkOk("the design brief keeps only design choices 1 to 4 and values from 0 to 100", JSON.stringify(kb.choices) === JSON.stringify({ 1: { today: 40, ambition: 85, note: "x" } }) && kb.practice === "A");
+check("the demo comparison with its design brief conforms", schema.validateState(Object.assign({}, kHome, { comparison: run("demoComparison()") })));
+checkOk("the contract refuses a brief value above 100", schema.validateState(Object.assign({}, kHome, { comparison: Object.assign(run("demoComparison()"), { brief: { choices: { 1: { today: 120 } } } }) })).length === 1);
+const kbm = run("briefModel(readoutModel(Object.assign({}, __jh, { comparison: demoComparison() }), [{ id: 'a', label: 'Arden', state: Object.assign({}, __jh, { comparison: demoComparison() }) }, { id: 'b', label: 'Belmar', state: __jb }, { id: 'c', label: 'Caldera', state: __jc }]))");
+checkOk("the brief assembles constraints from Required differences, hypotheses from the other apps, and a baseline",
+  kbm.constraints.length >= 1 && kbm.hypotheses.length >= 1 && kbm.baseline.some(x => /^Average level: Arden/.test(x)) && kbm.baseline.some(x => /Cost per unit of volume/.test(x)));
+
 console.log(failures ? `\n${failures} CONTRACT FAILURE(S)` : "\nAll contract checks passed.");
 process.exit(failures ? 1 : 0);

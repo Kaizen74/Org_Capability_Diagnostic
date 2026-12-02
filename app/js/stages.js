@@ -313,7 +313,8 @@ function viewHandoff() {
         ? `<div class="pl-pilot"><span class="ref-chip">${esc(p.ref || "")}</span>
             <input type="text" class="vc-in" data-pl="${esc(cl.id)}|name" value="${esc(p.name || "")}" placeholder="Value stream to map, e.g. Bid to contract renewal">
             <input type="text" class="vc-in" data-pl="${esc(cl.id)}|kpi" value="${esc(p.kpi || "")}" placeholder="Its process KPI">
-            <input type="text" class="vc-in" data-pl-owner="${esc(p.ref || "")}" value="${esc(((state.processFacts || {})[p.ref] || {}).process_owner || "")}" placeholder="Process owner (role) in ${esc(state.country || "this unit")}" title="The role accountable for this value stream end to end, in this unit"></div>`
+            <input type="text" class="vc-in" data-pl-owner="${esc(p.ref || "")}" value="${esc(((state.processFacts || {})[p.ref] || {}).process_owner || "")}" placeholder="Process owner (role) in ${esc(state.country || "this unit")}" title="The role accountable for this value stream end to end, in this unit">
+            ${p.ref ? `<button class="mini-btn pl-stages" data-stages="${esc(p.ref)}" title="The stages Process Map Studio maps this value stream in, one at a time">Stages (${stagesOf(state, p.ref).length})</button>` : ""}</div>`
         : `<input type="text" class="vc-in" data-pl="${esc(cl.id)}|reason" value="${esc(p.reason || "")}" ${!inScope(cl) ? "disabled" : ""} placeholder="${p.decision ? "Why — an exclusion needs a stated reason" : "—"}" ${p.decision ? "" : "disabled"}>`}</td>
     </tr>`;
   }).join("");
@@ -390,6 +391,7 @@ function bindHandoffEvents() {
       HO_APPS.forEach(a => { const pre = $("ho-pre-" + a.key); if (pre) pre.textContent = handoffBrief(packet, a.key); });
     });
   }));
+  document.querySelectorAll("[data-stages]").forEach(b => b.addEventListener("click", () => openStagesModal(b.dataset.stages)));
   document.querySelectorAll("[data-pl-owner]").forEach(inp => inp.addEventListener("change", () => {
     const ref = inp.dataset.plOwner;
     if (!/^VS-\d+$/.test(ref)) return;
@@ -485,4 +487,55 @@ function scoreboardHtml() {
         <tbody>${clusterRows}</tbody></table>
       ${pts.length < 3 ? `<p class="ch-note">One saved version gives a before and an after. Save a version at every recalibration and this becomes a trend.</p>` : ""}
     </div>${fcBlock}`;
+}
+
+
+/* ---- Stages of a value stream (CC1, 2026-12-02) ----------------------
+   Set in the home unit; every other unit receives them through Review
+   frame changes, so they are read-only there. 3 to 7 stages; a ref is
+   never reused. */
+function openStagesModal(vs) {
+  const list = stagesOf(state, vs), home = isHomeUnit(state);
+  const name = (Object.values(state.pilots || {}).find(p => p && p.ref === vs) || {}).name || "";
+  const row = (x, i) => home ? `<tr><td><span class="ref-chip">${esc(x.ref)}</span></td>
+      <td><input type="text" data-st-f="${esc(x.ref)}|name" value="${esc(x.name)}"></td>
+      <td><input type="text" data-st-f="${esc(x.ref)}|starts_when" value="${esc(x.starts_when || "")}" placeholder="optional"></td>
+      <td><input type="text" data-st-f="${esc(x.ref)}|ends_when" value="${esc(x.ends_when || "")}" placeholder="optional"></td>
+      <td class="st-move"><button class="mini-btn" data-st-up="${esc(x.ref)}" ${i === 0 ? "disabled" : ""} title="Earlier">↑</button><button class="mini-btn" data-st-down="${esc(x.ref)}" ${i === list.length - 1 ? "disabled" : ""} title="Later">↓</button><button class="mini-btn danger" data-st-del="${esc(x.ref)}" title="Remove">✕</button></td></tr>`
+    : `<tr><td><span class="ref-chip">${esc(x.ref)}</span></td><td>${esc(x.name)}</td><td>${esc(x.starts_when || "—")}</td><td>${esc(x.ends_when || "—")}</td><td></td></tr>`;
+  openModal(`<button class="m-close" id="m-close">✕</button>
+    <h2>Stages of ${esc(vs)}${name ? " " + esc(name) : ""}</h2>
+    <p class="m-sub">Process Map Studio maps a value stream one stage at a time, on common steps shared by every unit. Set ${STAGE_MIN} to ${STAGE_MAX} stages, in order. ${home ? "They are copied to every unit; bring later changes in with Review frame changes." : "Set in the home unit: bring changes in with Charter → Units to compare → Review frame changes."}</p>
+    <table class="delta-table st-table"><thead><tr><th>ID</th><th>Stage</th><th>Starts when</th><th>Ends when</th><th></th></tr></thead>
+      <tbody>${list.map(row).join("") || `<tr><td colspan="5" class="cs-none" style="text-align:center">No stages yet.</td></tr>`}</tbody></table>
+    ${list.length && list.length < STAGE_MIN ? `<p class="st-warn">⚑ Fewer than ${STAGE_MIN} stages: a value stream is usually mapped in ${STAGE_MIN} to ${STAGE_MAX}.</p>` : ""}
+    ${home ? `<div class="st-add"><input type="text" id="st-new" placeholder="New stage, e.g. Accept and secure"><button class="btn-navy" id="st-add">Add stage</button></div>` : ""}
+    <div class="m-row" style="justify-content:flex-end;margin-top:12px"><button class="btn-navy" id="st-close">Done</button></div>`);
+  const rerender = () => { saveState(); openStagesModal(vs); renderView(); };
+  $("m-close").onclick = $("st-close").onclick = () => { closeModal(); renderView(); };
+  if (!home) return;
+  const log = t => state.changeLog.push({ at: nowIso(), cluster: vs, lens: "Stages", from: 0, to: 0, rationale: t, by: state.actor || "You" });
+  $("st-add").onclick = () => {
+    const nm = $("st-new").value;
+    const err = addStage(state, vs, nm);
+    if (err) { toast(err); return; }
+    log("Stage added: " + nm.trim()); rerender();
+  };
+  $("st-new").addEventListener("keydown", e => { if (e.key === "Enter") $("st-add").click(); });
+  document.querySelectorAll("[data-st-f]").forEach(inp => inp.addEventListener("change", () => {
+    const [ref, k] = inp.dataset.stF.split("|");
+    const x = state.vsStages[vs].list.find(s => s.ref === ref); if (!x) return;
+    const v = inp.value.trim().slice(0, k === "name" ? 80 : 160);
+    if (k === "name" && !v) { toast("A stage needs a name. Use ✕ to remove it."); inp.value = x.name; return; }
+    const was = x[k]; x[k] = v;
+    if (k === "name") log("Stage renamed: " + was + " → " + v + " (" + ref + " kept)");
+    saveState();
+  }));
+  document.querySelectorAll("[data-st-up]").forEach(b => b.onclick = () => { moveStage(state, vs, b.dataset.stUp, -1); log("Stage moved earlier: " + b.dataset.stUp); rerender(); });
+  document.querySelectorAll("[data-st-down]").forEach(b => b.onclick = () => { moveStage(state, vs, b.dataset.stDown, 1); log("Stage moved later: " + b.dataset.stDown); rerender(); });
+  document.querySelectorAll("[data-st-del]").forEach(b => b.onclick = () => {
+    const x = state.vsStages[vs].list.find(s => s.ref === b.dataset.stDel);
+    if (!x || !confirm("Remove stage " + x.ref + " “" + x.name + "”? Its ID is not reused.")) return;
+    removeStage(state, vs, x.ref); log("Stage removed: " + x.ref + " " + x.name); rerender();
+  });
 }
