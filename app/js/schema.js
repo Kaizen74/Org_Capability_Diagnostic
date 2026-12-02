@@ -163,6 +163,17 @@ function validateState(s) {
       if (x.controlled !== undefined && x.controlled !== null && typeof x.controlled !== "boolean") errs.push("sops[" + i + "].controlled must be true, false or empty");
     });
   }
+  if (s.vsStages !== undefined && s.vsStages !== null) {
+    if (!_isObj(s.vsStages)) errs.push("vsStages must be an object keyed by value stream ID");
+    else Object.keys(s.vsStages).forEach(function (vs) {
+      var v = s.vsStages[vs];
+      if (!/^VS-\d{1,4}$/.test(vs)) errs.push("vsStages." + vs + ": key must be a VS-nn ID");
+      if (!_isObj(v)) { errs.push("vsStages." + vs + " must be an object"); return; }
+      errs = errs.concat(validateStageList(v.list, "vsStages." + vs + ".list"));
+      var top = (_isArr(v.list) ? v.list : []).reduce(function (a, x) { var n = x && /^ST-(\d+)$/.exec(x.ref || ""); return n ? Math.max(a, +n[1]) : a; }, 0);
+      if (typeof v.seq !== "number" || v.seq < top) errs.push("vsStages." + vs + ".seq must be at least the highest stage number, so a ref is never reused");
+    });
+  }
   if (s.dataFacts !== undefined && s.dataFacts !== null) {
     if (!_isObj(s.dataFacts)) errs.push("dataFacts must be an object");
     else {
@@ -444,6 +455,7 @@ function validateHandoffPacket(p) {
   });
   (_isArr(p.pilots) ? p.pilots : []).forEach(function (o, i) {
     if (!_isStr(o.ref) || !REF_PATTERN.test(o.ref)) errs.push("pilots[" + i + "]: ref required");
+    if (o.stages !== undefined) errs = errs.concat(validateStageList(o.stages, "pilots[" + i + "].stages"));
     if (!refs[o.cluster_ref]) errs.push("pilots[" + i + "]: cluster_ref is not in this packet");
   });
   if (!_isObj(p.for_apps) || !_isObj(p.for_apps.org_modeling) || !_isObj(p.for_apps.process_map_studio) || !_isObj(p.for_apps.workbench))
@@ -513,6 +525,24 @@ function validateReturn(r) {
   return errs;
 }
 
+/* Stages of a value stream (CC1, 2026-12-02): 0 to 7, each ST-n with a name. */
+function validateStageList(list, where) {
+  var errs = [];
+  if (!_isArr(list)) return [where + " must be a list"];
+  if (list.length > 7) errs.push(where + ": at most 7 stages");
+  var seen = {};
+  list.forEach(function (x, j) {
+    var w = where + "[" + j + "]";
+    if (!_isObj(x)) { errs.push(w + " must be an object"); return; }
+    if (!_isStr(x.ref) || !/^ST-\d{1,3}$/.test(x.ref)) errs.push(w + ".ref must be ST-n");
+    else if (seen[x.ref]) errs.push(w + ".ref " + x.ref + " is used twice"); else seen[x.ref] = true;
+    if (!_isStr(x.name) || !x.name.trim()) errs.push(w + ".name required");
+    if (x.order !== undefined && (typeof x.order !== "number" || x.order < 1)) errs.push(w + ".order must be 1 or more");
+    ["starts_when", "ends_when"].forEach(function (k) { if (x[k] !== undefined && !_isStr(x[k])) errs.push(w + "." + k + " must be a string"); });
+  });
+  return errs;
+}
+
 /* Unit economics (2026-11-25): amounts, head-count and volume are numbers
    of zero or more, or null when not entered. */
 function validateEconomics(e) {
@@ -543,6 +573,17 @@ function validateComparison(c) {
     if (v.note !== undefined && !_isStr(v.note)) errs.push("comparison.classes." + k + ": note must be a string");
   });
   ["verdict", "asks"].forEach(function (k) { if (c[k] !== undefined && !_isStr(c[k])) errs.push("comparison." + k + " must be a string"); });
+  if (c.brief !== undefined) {
+    if (!_isObj(c.brief)) errs.push("comparison.brief must be an object");
+    else {
+      if (c.brief.practice !== undefined && !_isStr(c.brief.practice)) errs.push("comparison.brief.practice must be a string");
+      Object.keys(c.brief.choices || {}).forEach(function (k) {
+        var x = c.brief.choices[k];
+        if (["1", "2", "3", "4"].indexOf(String(k)) === -1 || !_isObj(x)) { errs.push("comparison.brief.choices." + k + " is not a design choice"); return; }
+        ["today", "norm", "ambition"].forEach(function (f) { if (x[f] !== undefined && (typeof x[f] !== "number" || x[f] < 0 || x[f] > 100)) errs.push("comparison.brief.choices." + k + "." + f + " must be 0 to 100"); });
+      });
+    }
+  }
   return errs;
 }
 
@@ -558,6 +599,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     COMPASS_SCHEMA_VERSION: COMPASS_SCHEMA_VERSION,
     validateEconomics: validateEconomics,
+    validateStageList: validateStageList,
     SIGNAL_DIRECTIONS: SIGNAL_DIRECTIONS,
     LEADING_SIGNALS: LEADING_SIGNALS,
     DOC_KINDS: DOC_KINDS,

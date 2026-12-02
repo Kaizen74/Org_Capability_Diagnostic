@@ -232,6 +232,8 @@ function migrateState(s) {
   ensureDataFacts(s);
   ensureDecisions(s);
   ensureFamilies(s);
+  ensureStages(s);
+  if (s.comparison && typeof s.comparison === "object") ensureBrief(s.comparison);
   if (!Array.isArray(s.signal_keywords)) {
     const preset = PRESETS.find(p => p.industry_id === s.industry_id);
     s.signal_keywords = preset ? [...preset.signal_keywords] : [];

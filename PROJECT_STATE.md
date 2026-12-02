@@ -93,6 +93,13 @@ Owner approved A, B and D (2026-11-25) after a review of the five questions (dec
 - [x] F1 — SOP register per unit (typed by the owner, or from Process Map Studio's findings and correctable); readout page 5 table per unit; structure figures can be typed or corrected per unit.
 - [x] F2 — Checks (contract, browser, six printed pages, phone width), PRD refinements, shared format, guide, decisions, workflow board.
 
+## This session (2026-12-02) — stages of a value stream (CC1) and the design brief on the readout
+
+Change request CC1 from Process Map Studio (its DECISIONS 116, 129), approved by the owner; and the readout to match the board's design brief. CC2 (one row per common step on page 5) deferred: page 5 has no room without dropping something.
+- [x] K1 — Stages per value stream in the frame (3 to 7, `ST-n` never reused, home unit only), Review frame changes, packet `pilots[].stages` and `for_apps.process_map_studio.engagements[].stages`, validation, samples.
+- [x] K2 — Design brief on readout page 6 (bars per design choice typed by the owner; constraints, hypotheses and baseline assembled; practice to scale typed); six printed pages kept.
+- [x] K3 — Checks, shared format, guide, decisions, board; final mock test.
+
 ## This session (2026-11-26) — calibrated round: design choices, data backbone, decisions, role families
 
 Owner approved the calibrated package (2026-11-26): fewer additions, each tied to one of the four design choices.

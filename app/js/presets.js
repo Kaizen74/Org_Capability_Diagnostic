@@ -420,6 +420,16 @@ const DEMO_GRADES = {
   leadership: { Structure: "confirmed", People: "confirmed", Process: "indicated", Culture: "indicated" },
   enabling: { Structure: "confirmed", People: "indicated", Process: "indicated", Culture: "hypothesis" }
 };
+const DEMO_STAGES = {
+  "VS-01": { seq: 3, list: [
+    { ref: "ST-1", name: "Request and qualify", starts_when: "The customer asks to renew", ends_when: "The renewal is qualified" },
+    { ref: "ST-2", name: "Price and approve", starts_when: "The bid pack is ready", ends_when: "The price is approved" },
+    { ref: "ST-3", name: "Offer and sign", starts_when: "The offer is sent", ends_when: "The contract is signed" }] },
+  "VS-02": { seq: 3, list: [
+    { ref: "ST-1", name: "Forecast demand", starts_when: "", ends_when: "" },
+    { ref: "ST-2", name: "Build the roster", starts_when: "", ends_when: "" },
+    { ref: "ST-3", name: "Cover the shift", starts_when: "", ends_when: "" }] }
+};
 const DEMO_PILOTS = {
   commercial: { decision: "pilot", name: "Bid to contract renewal", kpi: "Win rate on renewals; days from bid request to signed contract", reason: "Largest weak-and-owned exposure; three anchor seats absent." },
   tdx: { decision: "pilot", name: "Roster to shift cover", kpi: "Overtime and agency hours per 1,000 handled units", reason: "Carries the largest lever; rollout under way, bench thin." },
@@ -462,6 +472,8 @@ function buildDemoState() {
   s.unit = "capability";
   s.charter = demoCharter();
   s.pilots = JSON.parse(JSON.stringify(DEMO_PILOTS));
+  /* Stages of the two piloted value streams (CC1; fictional). */
+  s.vsStages = JSON.parse(JSON.stringify(DEMO_STAGES));
   s.clusters.forEach(cl => Object.keys(cl.cells).forEach(lk => { cl.cells[lk].grade = (DEMO_GRADES[cl.id] || {})[lk] || ""; }));
   s.clusters.forEach(cl => { cl.roles = JSON.parse(JSON.stringify(DEMO_ROLES[cl.id] || [])); });
   // Build the prior version snapshot (v1.0, one quarter earlier)
@@ -717,6 +729,8 @@ function demoComparison() {
       "gateway|People": { cls: "required", note: "Caldera's regulator requires nationally certified load controllers." }
     },
     verdict: "Three countries run one business on three operating models. One difference is required by regulation. The widest gaps are inherited from before the merger, and they cost speed and safety margin in cargo handling.",
+    brief: { choices: { 1: { today: 40, norm: 55, ambition: 85 }, 2: { today: 45, norm: 55, ambition: 85 }, 3: { today: 35, norm: 60, ambition: 90, note: "Authority and accountability in different places" }, 4: { today: 25, norm: 50, ambition: 90, note: "Data captured once, no re-keying" } },
+      practice: "Belmar's reusable bid pack and one-day price approval\nArden's e-AWB share and ONE Record pilot" },
     asks: "Agree to harmonise the two inherited differences, starting with load planning in Belmar. Confirm that analytics stays a local choice in Belmar for one more cycle. Approve the renewal pilot in Arden."
   };
 }

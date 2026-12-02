@@ -477,7 +477,9 @@ function buildHandoffPacket(state) {
     if (!p || !p.decision) return;
     if (p.decision === "pilot") {
       pilotList.push({ ref: p.ref, cluster_ref: cl.ref, name: p.name || cl.name, process_kpi: p.kpi || "", reason: p.reason || "",
-        process_owner: ((state.processFacts || {})[p.ref] || {}).process_owner || "" });
+        process_owner: ((state.processFacts || {})[p.ref] || {}).process_owner || "",
+        /* CC1 (2026-12-02): the value stream's stages, in order, when set. */
+        stages: typeof stagesOf === "function" ? stagesOf(state, p.ref).map(x => ({ ref: x.ref, name: x.name, order: x.order, starts_when: x.starts_when || "", ends_when: x.ends_when || "" })) : [] });
     } else {
       exclusions.push({ cluster_ref: cl.ref, name: cl.name, decision: p.decision, reason: p.reason || "" });
     }
@@ -549,6 +551,7 @@ function buildHandoffPacket(state) {
           const c = clusters.find(x => x.ref === p.cluster_ref);
           return {
             name: key + " " + p.ref + " " + p.name, process_name: p.name, process_kpi: p.process_kpi,
+            pilot_ref: p.ref, stages: p.stages,
             industry: state.industry_name || "",
             in_scope_roles: roles.filter(r => r.cluster_ref === p.cluster_ref).map(r => r.title),
             interview_prompts: c.cells.filter(x => x.level <= 2 || x.watch.length).map(x =>
@@ -583,6 +586,7 @@ function handoffBrief(packet, app) {
     f.process_map_studio.engagements.forEach(g => {
       L.push("ENGAGEMENT: " + g.name, "  Process: " + g.process_name, "  Process KPI (scope card): " + (g.process_kpi || "not set"), "  Industry: " + g.industry);
       L.push("  Roles in scope: " + (g.in_scope_roles.join("; ") || "none listed"));
+      if ((g.stages || []).length) L.push("  Stages (Setup → Stages and common steps): " + g.stages.map(s => s.ref + " " + s.name).join(" · "));
       if (g.interview_prompts.length) { L.push("  Use as interview prompts:"); g.interview_prompts.forEach(p => L.push("   - " + p)); }
       L.push("");
     });

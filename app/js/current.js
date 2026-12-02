@@ -271,6 +271,7 @@ function csProcessCard() {
       <span class="econ-from">${t !== null && t !== undefined ? (im !== null && im !== undefined && im !== t ? "typed · " + esc(x.source || "file") + " says " + im : "typed") : im !== null && im !== undefined ? "from " + esc(x.source) : "not known"}</span></div>`;
   };
   const blocks = list.map(x => `<div class="pf-block"><h3><span class="ref-chip">${esc(x.ref)}</span> ${esc(x.name || "Value stream")}</h3>
+    ${stagesOf(state, x.ref).length ? `<p class="pf-stages">Stages: ${stagesOf(state, x.ref).map(s => `<span class="ref-chip">${esc(s.ref)}</span> ${esc(s.name)}`).join(" → ")}</p>` : ""}
     <div class="econ-grid"><div class="econ-f pf-owner"><label for="pf-${esc(x.ref)}-owner">Process owner (role)</label>
       <input type="text" id="pf-${esc(x.ref)}-owner" data-pf-owner="${esc(x.ref)}" value="${esc(x.typed.process_owner || "")}" placeholder="${esc(x.imported.process_owner || "role accountable end to end")}">
       <span class="econ-from">${x.typed.process_owner ? (x.imported.process_owner && x.imported.process_owner !== x.typed.process_owner ? "typed · " + esc(x.source) + " says " + esc(x.imported.process_owner) : "typed") : x.imported.process_owner ? "from " + esc(x.source) : "⚑ no process owner named"}</span></div>
@@ -444,6 +445,36 @@ function roStructure(m) {
     ${broken.length ? `<p class="ro-call">⚑ Reporting lines incomplete in ${esc(broken.map(c => c.label + " (" + c.structure.metrics.supervisors_no_reports + " supervisory roles with no reports)").join(", "))}: spans there are not reliable until the org file is fixed.</p>` : ""}`;
 }
 
+/* Keep the brief editor open while the owner works in it, including after a refused value. */
+function reopenBrief() { const d = document.querySelector(".br-edit"); if (d) d.open = true; }
+
+/* Readout page 6: the design brief, the foundation design starts from
+   (the board's design brief). Bars are the owner's judgement; the rest is
+   assembled from the pages before. */
+function roBrief(m, cmp) {
+  const b = ensureBrief(cmp), bm = briefModel(m);
+  const set = [1, 2, 3, 4].filter(c => b.choices[c] && ["today", "norm", "ambition"].some(k => typeof b.choices[c][k] === "number"));
+  const bar = c => { const x = b.choices[c] || {}; return `<div class="br-row"><span class="br-l"><strong>${c}</strong> ${esc(DESIGN_CHOICES[c])}${x.note ? ` <em>· ${esc(x.note)}</em>` : ""}</span>
+      <span class="br-track">${typeof x.today === "number" ? `<i class="br-now" style="width:${x.today}%"></i>` : ""}${typeof x.norm === "number" ? `<b class="br-norm" style="left:${x.norm}%" title="Industry norm"></b>` : ""}${typeof x.ambition === "number" ? `<b class="br-amb" style="left:${x.ambition}%" title="Leapfrog ambition"></b>` : ""}</span></div>`; };
+  const box = (h, items, empty) => `<div class="br-box"><h4>${h}</h4>${items.length ? `<ul>${items.join("")}</ul>` : `<p class="ro-empty">${empty}</p>`}</div>`;
+  const practice = (b.practice || "").split("\n").map(x => x.trim()).filter(Boolean).slice(0, 3);
+  const editor = `<details class="br-edit no-print"><summary>Set the design brief: today, norm and ambition per design choice, and practice worth scaling</summary>
+      <table class="delta-table"><thead><tr><th>Design choice</th><th>Today</th><th>Industry norm</th><th>Leapfrog ambition</th><th>Note</th></tr></thead><tbody>
+      ${[1, 2, 3, 4].map(c => { const x = b.choices[c] || {}; return `<tr><td>${c} ${esc(DESIGN_CHOICES[c])}</td>${["today", "norm", "ambition"].map(k => `<td><input type="number" min="0" max="100" step="1" data-brief="${c}|${k}" value="${typeof x[k] === "number" ? x[k] : ""}" placeholder="0–100"></td>`).join("")}<td><input type="text" data-brief="${c}|note" value="${esc(x.note || "")}" placeholder="optional"></td></tr>`; }).join("")}
+      </tbody></table>
+      <p class="ho-note">Your judgement on one scale from 0 to 100: where the units sit today (the weakest, or a typical unit), where the industry norm sits, and the leapfrog ambition. Catching up means reaching the norm; leapfrogging means designing for the ambition.</p>
+      <label for="br-practice">Proven practice to scale, one per line</label><textarea id="br-practice" rows="3" placeholder="e.g. Belmar's reusable bid pack and one-day price approval">${esc(b.practice || "")}</textarea></details>`;
+  return `<div class="br-head"><h3 class="ro-sub">The design brief: what design starts from</h3>${set.length ? `<div class="br-legend"><span><i class="br-now"></i>Today</span><span><b class="br-norm"></b>Industry norm</span><span><b class="br-amb"></b>Leapfrog ambition</span></div>` : ""}</div>${editor}
+    ${set.length ? [1, 2, 3, 4].map(bar).join("")
+      : `<p class="ro-empty">Today, norm and ambition per design choice are not set yet.</p>`}
+    <div class="br-boxes">
+      ${box("Fixed constraints (Required)", bm.constraints.map(x => `<li>${esc(x.text)}</li>`), "No difference classed Required yet.")}
+      ${box("Proven practice to scale", practice.map(x => `<li>${esc(x)}</li>`), "Not written yet.")}
+      ${box("Hypotheses to test in design", bm.hypotheses.map(f => `<li><span class="ref-chip">${esc(f.ref || "")}</span> ${esc(f.title)}</li>`), "None imported yet. They come from Org Modeling and Process Map Studio.")}
+      ${box("Baseline the scoreboard will track", bm.baseline.map(x => `<li>${esc(x)}</li>`), "Nothing scored yet.")}
+    </div>`;
+}
+
 /* Readout page 2: the data backbone and the deviation share, per unit, on
    the value stream most units have mapped (design choices 1 and 4). */
 function roBackbone(m) {
@@ -538,6 +569,7 @@ function csReadout(ctx) {
   const noFinds = m.finds.per.filter(p => !p.total && (m.countries.find(c => c.id === p.id) || {}).tier !== "scored").map(p => p.label);
   if (noFinds.length) gaps.push("No findings imported for " + noFinds.join(", ") + ", so pages 3 to 5 are thin there.");
   if (!(cmp.verdict || "").trim()) gaps.push("The one-line verdict on page 1 is not written.");
+  { const b = ensureBrief(cmp); if (![1, 2, 3, 4].some(c => b.choices[c])) gaps.push("The design brief on page 6 has no today, norm and ambition set for any design choice."); }
   if (!m.econAny) gaps.push("No unit economics entered (Value Chain → Unit economics), so page 1 shows no cost or productivity.");
   else if (m.econMissing.length) gaps.push("Unit economics not entered for " + m.econMissing.join(", ") + ".");
   const decs = m.finds.per.reduce((a, p) => a.concat(p.decisions), []);
@@ -609,7 +641,7 @@ function csReadout(ctx) {
   const askCol = k => {
     const meta = diffClassMeta(k), list = m.byClass[k];
     return `<div class="ro-ask ask-${k}"><h4>${esc(meta.ask)}</h4><p class="ro-askwhy">${esc(meta.label)}: ${esc(meta.means)}</p>
-      ${list.length ? `<ul>${list.slice(0, 8).map(d => `<li><span class="ref-chip">${esc(d.ref)}</span> <strong>${esc(d.cluster)}</strong> · ${esc(d.lens)} <span class="ro-detail">${esc(d.high.join(", "))} L${d.hi} · ${esc(d.low.join(", "))} L${d.lo}${d.note ? " — " + esc(d.note) : ""}</span></li>`).join("")}</ul>${list.length > 8 ? `<p class="ro-more">and ${list.length - 8} more</p>` : ""}`
+      ${list.length ? `<ul>${list.slice(0, 4).map(d => `<li><span class="ref-chip">${esc(d.ref)}</span> <strong>${esc(d.cluster)}</strong> · ${esc(d.lens)} <span class="ro-detail">${esc(d.high.join(", "))} L${d.hi} · ${esc(d.low.join(", "))} L${d.lo}${d.note ? " — " + esc(d.note) : ""}</span></li>`).join("")}</ul>${list.length > 4 ? `<p class="ro-more">and ${list.length - 4} more</p>` : ""}`
         : `<p class="ro-empty">Nothing classed here yet.</p>`}</div>`;
   };
   const quick = m.countries.filter(c => c.quickWins.length).map(c => `<li><strong>${esc(c.label)}</strong>: ${c.quickWins.slice(0, 4).map(q => `<span class="ref-chip">${esc(q.ref)}</span> ${esc(q.action || q.cluster + " · " + q.lens)}${q.owner ? " (" + esc(q.owner) + ")" : ""}`).join("; ")}${c.quickWins.length > 4 ? "; and " + (c.quickWins.length - 4) + " more" : ""}</li>`).join("");
@@ -618,11 +650,12 @@ function csReadout(ctx) {
     `<div class="ro-asks">${["inherited", "chosen", "required"].map(askCol).join("")}</div>
     ${unclassedMaterial ? `<p class="ro-call">⚑ ${unclassedMaterial} material difference${unclassedMaterial > 1 ? "s are" : " is"} still to classify and ${unclassedMaterial > 1 ? "are" : "is"} not part of this ask.</p>` : ""}
     ${m.byClass.unclassified.length - unclassedMaterial ? `<p class="ro-foot">${m.byClass.unclassified.length - unclassedMaterial} smaller difference${m.byClass.unclassified.length - unclassedMaterial > 1 ? "s" : ""} (one level apart) ${m.byClass.unclassified.length - unclassedMaterial > 1 ? "are" : "is"} not classed and not part of this ask.</p>` : ""}
-    ${quick ? `<h3 class="ro-sub">Act now: quick-win candidates</h3><ul class="ro-pilots">${quick}</ul>` : ""}
-    ${pilots ? `<h3 class="ro-sub">Where we would pilot the design</h3><ul class="ro-pilots">${pilots}</ul>` : ""}
+    ${quick || pilots ? `<div class="ro-two">${quick ? `<div><h3 class="ro-sub">Act now: quick-win candidates</h3><ul class="ro-pilots">${quick}</ul></div>` : ""}
+    ${pilots ? `<div><h3 class="ro-sub">Where we would pilot the design</h3><ul class="ro-pilots">${pilots}</ul></div>` : ""}</div>` : ""}
     <div class="ro-own"><label for="ro-asks">The ask <span class="no-print">— what you need EXCO to agree to move to design</span></label>
       <textarea id="ro-asks" class="no-print" placeholder="For example: Agree to harmonise the three inherited differences; confirm the two chosen ones stay local for now; approve the export cargo pilot in Thailand.">${esc(cmp.asks || "")}</textarea>
-      <p class="ro-quote">${(cmp.asks || "").trim() ? esc(cmp.asks) : "<em>Not written yet.</em>"}</p></div>`);
+      <p class="ro-quote">${(cmp.asks || "").trim() ? esc(cmp.asks) : "<em>Not written yet.</em>"}</p></div>
+    ${roBrief(m, cmp)}`);
 
   return `<div class="ro-bar no-print">
       <div><strong>Six pages for EXCO.</strong> Everything is counted or quoted from the workspaces; the only words you write are the verdict and the ask.</div>
@@ -742,6 +775,22 @@ function bindCurrentEvents() {
     renderAll();
     toast("Cited on " + ref + ". The score is unchanged; open the cell to re-score if it warrants.");
   }));
+  /* The design brief (page 6), kept with the comparison so every unit sees it. */
+  document.querySelectorAll("[data-brief]").forEach(inp => inp.addEventListener("change", () => {
+    const [c, k] = inp.dataset.brief.split("|");
+    const b = ensureBrief(state.comparison);
+    const x = b.choices[c] = Object.assign({}, b.choices[c] || {});
+    if (k === "note") { const v = inp.value.trim().slice(0, 160); if (v) x.note = v; else delete x.note; }
+    else {
+      const v = econNum(inp.value);
+      if (inp.value.trim() && (v === null || v > 100)) { renderView(); reopenBrief(); toast("Enter a number from 0 to 100."); return; }
+      if (v === null) delete x[k]; else x[k] = v;
+    }
+    if (!Object.keys(x).length) delete b.choices[c];
+    renderAll(); reopenBrief();
+  }));
+  const brP = $("br-practice");
+  if (brP) brP.addEventListener("change", () => { ensureBrief(state.comparison).practice = brP.value.slice(0, 600); renderAll(); reopenBrief(); });
   /* Data and systems facts. */
   document.querySelectorAll("[data-df]").forEach(inp => inp.addEventListener("change", () => {
     const k = inp.dataset.df;

@@ -92,7 +92,7 @@ function normName(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/
 /* Shared by every workspace built from the same frame, so the
    classification is the same whichever country is open.
    with / skip: workspaces added to, or left out of, the comparison by hand. */
-function defaultComparison() { return { with: [], skip: [], classes: {}, verdict: "", asks: "" }; }
+function defaultComparison() { return { with: [], skip: [], classes: {}, verdict: "", asks: "", brief: { choices: {}, practice: "" } }; }
 
 /* ---- Copy a frame to another country -----------------------------
    Same clusters, lenses, levers, roles and charter — and the SAME IDs —
@@ -464,6 +464,17 @@ function frameDiff(home, unit) {
     else if (ul.name !== hl.name || (ul.capability || "") !== (hl.capability || "") || ul.cluster_id !== hl.cluster_id)
       items.push({ key: "lv~" + hl.id, kind: "Lever renamed or re-mapped", label: hl.name });
   });
+  /* Stages of a value stream (CC1): additions, renames and moves only. */
+  Object.keys(home.vsStages || {}).forEach(vs => {
+    const uList = ((unit.vsStages || {})[vs] || { list: [] }).list;
+    home.vsStages[vs].list.forEach((hs, i) => {
+      const ui = uList.findIndex(x => x.ref === hs.ref), us = uList[ui];
+      if (!us) items.push({ key: "st+" + vs + "|" + hs.ref, kind: "Stage added", label: vs + " " + hs.ref + " " + hs.name });
+      else if (us.name !== hs.name || (us.starts_when || "") !== (hs.starts_when || "") || (us.ends_when || "") !== (hs.ends_when || "") || ui !== i)
+        items.push({ key: "st~" + vs + "|" + hs.ref, kind: "Stage renamed or moved", label: vs + " " + hs.ref + " " + (us.name !== hs.name ? us.name + " → " : "") + hs.name });
+    });
+    uList.forEach(us => { if (!home.vsStages[vs].list.some(x => x.ref === us.ref)) items.push({ key: "st-" + vs + "|" + us.ref, kind: "No longer in the frame", label: vs + " " + us.ref + " " + us.name + " (kept here; remove it by hand if it should go)", info: true }); });
+  });
   if (home.charter && unit.charter && charterCore(home.charter) !== charterCore(unit.charter))
     items.push({ key: "charter", kind: "Charter amended", label: "Thesis, principles, criteria, gate or rules differ from the home unit" });
   return items;
@@ -514,6 +525,20 @@ function applyFrameChanges(unit, home, keys) {
   if (want.charter && home.charter) {
     ["thesis", "principles", "refModel", "criteria", "gate", "rules", "amendments", "lockedAt", "lockedBy"].forEach(k => { unit.charter[k] = copy(home.charter[k]); });
   }
+  /* Stages: add or update the ticked ones, then follow the home unit's order. */
+  Object.keys(home.vsStages || {}).forEach(vs => {
+    const hv = home.vsStages[vs];
+    unit.vsStages = unit.vsStages || {};
+    const uv = unit.vsStages[vs] = unit.vsStages[vs] || { seq: 0, list: [] };
+    hv.list.forEach(hs => {
+      const us = uv.list.find(x => x.ref === hs.ref);
+      if (!us && want["st+" + vs + "|" + hs.ref] && uv.list.length < STAGE_MAX) uv.list.push(copy(hs));
+      else if (us && want["st~" + vs + "|" + hs.ref]) { us.name = hs.name; us.starts_when = hs.starts_when || ""; us.ends_when = hs.ends_when || ""; }
+    });
+    const pos = r => { const i = hv.list.findIndex(x => x.ref === r); return i < 0 ? 999 : i; };
+    if (hv.list.some(hs => want["st~" + vs + "|" + hs.ref] || want["st+" + vs + "|" + hs.ref])) uv.list.sort((a, b) => pos(a.ref) - pos(b.ref));
+    uv.seq = Math.max(uv.seq || 0, hv.seq || 0);
+  });
   /* Keep the ID counters ahead of everything brought in. */
   unit.idSeq = unit.idSeq || {};
   Object.keys(home.idSeq || {}).forEach(p => { unit.idSeq[p] = Math.max(unit.idSeq[p] || 0, home.idSeq[p]); });
@@ -971,4 +996,94 @@ function sharedValueStream(countries) {
   const n = {};
   countries.forEach(c => c.processes.forEach(x => { if (x.known) n[x.ref] = (n[x.ref] || 0) + 1; }));
   return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b, undefined, { numeric: true }))[0] || "";
+}
+
+/* ============================================================
+   Stages of a value stream (change request CC1 from Process Map Studio,
+   2 December 2026)
+
+   A value stream is mapped one stage at a time. The stages are frame: set
+   once in the home unit, copied to every unit, brought in later through
+   Review frame changes (additions and renames only). 3 to 7 per value
+   stream; each has an ID `ST-n` that is never reused within that value
+   stream, written with it: "VS-02 ST-1". Not the value chain's money
+   stages, which stay as they are.
+   ============================================================ */
+const STAGE_MAX = 7, STAGE_MIN = 3;
+function cleanStage(x) {
+  return { ref: /^ST-\d{1,3}$/.test((x || {}).ref || "") ? x.ref : "", name: String((x || {}).name || "").trim().slice(0, 80),
+    starts_when: String((x || {}).starts_when || "").trim().slice(0, 160), ends_when: String((x || {}).ends_when || "").trim().slice(0, 160) };
+}
+function ensureStages(state) {
+  const src = state.vsStages && typeof state.vsStages === "object" && !Array.isArray(state.vsStages) ? state.vsStages : {};
+  const out = {};
+  Object.keys(src).forEach(vs => {
+    if (!/^VS-\d{1,4}$/.test(vs)) return;
+    const v = src[vs] && typeof src[vs] === "object" ? src[vs] : {};
+    const list = (Array.isArray(v.list) ? v.list : []).map(cleanStage).filter(x => x.ref && x.name).slice(0, STAGE_MAX);
+    const top = list.reduce((a, x) => Math.max(a, parseInt(x.ref.slice(3), 10)), 0);
+    out[vs] = { seq: Math.max(top, Number.isFinite(v.seq) ? v.seq : 0), list };
+  });
+  state.vsStages = out;
+  return out;
+}
+function stagesOf(state, vs) { return ((state.vsStages || {})[vs] || { list: [] }).list.map((x, i) => Object.assign({ order: i + 1 }, x)); }
+/* Returns an error in plain words, or "" when the stage was added. */
+function addStage(state, vs, name) {
+  if (!/^VS-\d{1,4}$/.test(vs)) return "Choose a value stream first.";
+  const nm = String(name || "").trim();
+  if (!nm) return "A stage needs a name.";
+  state.vsStages = state.vsStages || {};
+  const v = state.vsStages[vs] = state.vsStages[vs] || { seq: 0, list: [] };
+  if (v.list.length >= STAGE_MAX) return "A value stream has at most " + STAGE_MAX + " stages. Merge two stages before adding another.";
+  v.seq = (v.seq || 0) + 1;
+  v.list.push(cleanStage({ ref: "ST-" + v.seq, name: nm }));
+  return "";
+}
+function removeStage(state, vs, ref) {
+  const v = (state.vsStages || {})[vs]; if (!v) return;
+  v.list = v.list.filter(x => x.ref !== ref);   // seq keeps counting: the ref is never reused
+}
+function moveStage(state, vs, ref, by) {
+  const v = (state.vsStages || {})[vs]; if (!v) return;
+  const i = v.list.findIndex(x => x.ref === ref), j = i + by;
+  if (i < 0 || j < 0 || j >= v.list.length) return;
+  const t = v.list[i]; v.list[i] = v.list[j]; v.list[j] = t;
+}
+function isHomeUnit(state) { return !state.frameHomeId || state.frameHomeId === state.workspaceId; }
+
+/* ---- The design brief (readout page 6): what design starts from ----
+   Assembled from the readout, except two things only the owner can say:
+   the practice worth scaling, and, per design choice, where the units sit
+   today against the industry norm and the leapfrog ambition (0 to 100,
+   the owner's judgement). */
+function ensureBrief(cmp) {
+  const b = cmp.brief && typeof cmp.brief === "object" && !Array.isArray(cmp.brief) ? cmp.brief : {};
+  const out = { choices: {}, practice: typeof b.practice === "string" ? b.practice.slice(0, 600) : "" };
+  [1, 2, 3, 4].forEach(c => {
+    const x = (b.choices || {})[c] || {};
+    const o = {};
+    ["today", "norm", "ambition"].forEach(k => { const n = econNum(x[k]); if (n !== null && n <= 100) o[k] = n; });
+    if (typeof x.note === "string" && x.note.trim()) o.note = x.note.trim().slice(0, 160);
+    if (Object.keys(o).length) out.choices[c] = o;
+  });
+  cmp.brief = out;
+  return out;
+}
+function briefModel(m) {
+  const allFinds = m.finds.per.reduce((a, p) => a.concat(p.work, p.people, p.decisions), []);
+  const hyps = strongestFirst(allFinds.filter(f => f.kind === "hypothesis" || (f.kind === "hypothesis_verdict" && !/Refuted/i.test(f.detail || ""))));
+  const seen = {}; const hypotheses = hyps.filter(f => { const k = (f.ref || "") + f.title; if (seen[k]) return false; seen[k] = true; return true; }).slice(0, 2);
+  const constraints = m.byClass.required.slice(0, 2).map(d => ({ text: d.cluster + " · " + d.lens + (d.note ? ": " + d.note : ""), ref: d.ref }));
+  const baseline = [];
+  const scored = m.countries.filter(c => c.avg !== null);
+  if (scored.length) baseline.push("Average level: " + scored.map(c => c.label + " " + c.avg.toFixed(1)).join(" · "));
+  const ec = m.countries.filter(c => c.econ && c.econ.r.cost_per_volume !== null);
+  if (ec.length) baseline.push("Cost per unit of volume: " + ec.map(c => c.label).join(", "));
+  if (m.sharedVS) {
+    const hb = m.countries.map(c => { const x = c.processes.find(p => p.ref === m.sharedVS); return x && typeof x.facts.handoffs_manual === "number" ? c.label + " " + x.facts.handoffs_manual : null; }).filter(Boolean);
+    if (hb.length) baseline.push("Handoffs by hand on " + m.sharedVS + ": " + hb.join(" · "));
+  }
+  if (m.roleGaps.length) baseline.push("Anchor roles absent or thin somewhere: " + m.roleGaps.length);
+  return { hypotheses, constraints, baseline: baseline.slice(0, 3) };
 }
