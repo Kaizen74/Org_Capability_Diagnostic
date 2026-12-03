@@ -1438,5 +1438,18 @@ const kbm = run("briefModel(readoutModel(Object.assign({}, __jh, { comparison: d
 checkOk("the brief assembles constraints from Required differences, hypotheses from the other apps, and a baseline",
   kbm.constraints.length >= 1 && kbm.hypotheses.length >= 1 && kbm.baseline.some(x => /^Average level: Arden/.test(x)) && kbm.baseline.some(x => /Cost per unit of volume/.test(x)));
 
+// ---- 53. D1 (3 December): fields the Compass does not know are ignored, never an error ----
+const rawOM1 = { format: "compass-return", format_version: "1.0", source_app: "org-modeling", engagement_key: "MERIDIANBE", country: "Belmar", findings: [
+  { ref: "RF-01", kind: "role_family", topic: "role_presence", title: "Load control", grade: "confirmed", figure: "2 people",
+    metrics: { headcount: 2, job_titles: 1, titles: ["Load Control / Weight & Balance Officer"], anchor_refs: ["RL-004"] },
+    titles: ["Load Control / Weight & Balance Officer"], anchor_refs: ["RL-004"] }] };
+put("__om1", rawOM1);
+const om1N = run("normaliseReturn(__om1)");
+checkOk("an OM1 role family with titles and anchor_refs imports: both are dropped, head-count kept",
+  schema.validateReturn(om1N).length === 0 && om1N.findings[0].titles === undefined && om1N.findings[0].anchor_refs === undefined && JSON.stringify(om1N.findings[0].metrics) === JSON.stringify({ headcount: 2, job_titles: 1 }));
+checkOk("every kind named in the shared format has a home in the Compass",
+  ["step", "discrepancy", "intent", "knowledge_risk", "hypothesis_verdict", "variation", "sop", "process_summary", "work_activity", "structural_baseline", "hypothesis", "option_score", "role_reason", "role_family", "task_disposition", "role_impact", "capacity"].every(k => run("FINDING_KINDS")[k]));
+checkOk("the shared format document lists every kind the Compass knows", (() => { const doc = fs.readFileSync(path.join(__dirname, "..", "docs", "HANDOFF_FORMAT.md"), "utf8"); return Object.keys(run("FINDING_KINDS")).every(k => doc.includes("`" + k + "`")); })());
+
 console.log(failures ? `\n${failures} CONTRACT FAILURE(S)` : "\nAll contract checks passed.");
 process.exit(failures ? 1 : 0);

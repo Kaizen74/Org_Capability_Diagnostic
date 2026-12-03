@@ -93,6 +93,12 @@ Owner approved A, B and D (2026-11-25) after a review of the five questions (dec
 - [x] F1 — SOP register per unit (typed by the owner, or from Process Map Studio's findings and correctable); readout page 5 table per unit; structure figures can be typed or corrected per unit.
 - [x] F2 — Checks (contract, browser, six printed pages, phone width), PRD refinements, shared format, guide, decisions, workflow board.
 
+## This session (2026-12-03) — documents follow the code (D1, D2 from Process Map Studio's cross-app scan)
+
+- [x] D1 — `docs/HANDOFF_FORMAT.md`: maps compared since 25 November; complete list of kinds; the packet's stages as Process Map Studio reads them; OM1 `titles` and `anchor_refs` (ignored by the Compass, now covered by a contract check). A contract check keeps the kinds list complete.
+- [x] D2 — `docs/workflow_board.html` replaced by the owner's copy of 3 December; Build status marks D1 done.
+- Not here: C (refresh Org Modeling's test fixtures) belongs in the Org Modeling repository.
+
 ## This session (2026-12-02) — stages of a value stream (CC1) and the design brief on the readout
 
 Change request CC1 from Process Map Studio (its DECISIONS 116, 129), approved by the owner; and the readout to match the board's design brief. CC2 (one row per common step on page 5) deferred: page 5 has no room without dropping something.
