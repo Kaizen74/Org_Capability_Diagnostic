@@ -14,9 +14,9 @@ The Capability Compass is the first of four apps in the leapfrog workflow. This 
 ## What is true today, and what is not
 
 - The Compass **writes** the packet and a copy-ready brief for each app. Built and tested.
-- All three other apps **read the packet** and **write a return file** (`compass-return` v1.0). This was confirmed by reading their code on 2026-11-13.
+- All three other apps **read the packet** and **write a return file** (`compass-return` v1.0). This was confirmed by reading their code on 2026-11-13, and re-checked on 2026-12-03 by Process Map Studio's cross-app run of all four apps on the fictional samples (every file read by the app that receives it).
 - The Compass **imports the return file** under Current State → Findings. Importing never changes a score. Built and tested.
-- Nothing compares two published process maps yet. Process Map Studio rules that out today; the owner has agreed to reverse that rule in a later change to that app.
+- Process Map Studio has compared two units' published maps of the same value stream since 2026-11-25 (More → Compare units). It sends each difference as a `variation` finding (`Vn`) with `reason_class` (Required, Chosen, Inherited or unknown) and `compared_with` (the other unit). The Compass shows them on readout pages 3 and 5.
 
 ## 1. One ID scheme
 
@@ -118,6 +118,7 @@ Not in the packet: the org file. Upload it in Org Modeling.
 | `process_name`, `process_kpi`, `industry` | The engagement's scope card |
 | `in_scope_roles[]` | Roles in scope |
 | `interview_prompts[]` (weak cells and watch signals, each quoting its cell ID) | Interview guide |
+| `pilot_ref`, `stages[]` (`ref`, `name`, `order`, `starts_when`, `ends_when`) | The engagement's stages on Setup, each keeping its `ST-n`; read when the engagement is started from the packet (since 2026-12-03). Stages are read once: a later change in the Compass reaches Process Map Studio only in a new engagement or by typing it there |
 
 **AI Org Advisory Workbench** — `for_apps.workbench`
 
@@ -157,7 +158,7 @@ Each of the other three apps exports what it found as one small file:
 | `source_app` | `process-map-studio`, `org-modeling` or `ai-org-advisory-workbench` |
 | `engagement_key` | The key of the workspace the findings describe. The Compass flags a file whose key differs from the open workspace; it does not block it. |
 | `ref` | The finding's own ID in the app that found it (`X1`, `S-03`, `I1`, `H2`, `DC-1`, `RL-011`, `T-014`) |
-| `kind` | Process Map Studio: `step`, `discrepancy`, `intent`, `knowledge_risk`, `hypothesis_verdict`. Org Modeling: `work_activity`, `structural_baseline`, `hypothesis`, `option_score`. Workbench: `task_disposition`, `role_impact`, `capacity`. |
+| `kind` | Process Map Studio: `step`, `discrepancy`, `intent`, `knowledge_risk`, `hypothesis_verdict`, `variation` (added 2026-11-13), `sop` and `process_summary` (added 2026-11-25). Org Modeling: `work_activity`, `structural_baseline`, `hypothesis`, `option_score`, `role_reason` (added 2026-11-13), `role_family` (added 2026-11-26). Workbench: `task_disposition`, `role_impact`, `capacity`. A kind the Compass does not know is still imported: its `topic` decides its readout page, and without one it goes to "How work really runs" (or "Who really decides" when its words are about deciding or approving). |
 | `grade` | `confirmed`, `indicated`, `hypothesis`, or empty. Anything else is dropped on import, never trusted. |
 | `relates_to` | Compass IDs. A cell ID such as `CAP-01.Process` lets the finding be cited on that cell in one click. |
 | `country` *(optional, header)* | The country the findings describe, as the hand-off packet's `engagement.country` gave it. The Compass flags a file whose country differs from the open workspace. |
@@ -169,7 +170,7 @@ Each of the other three apps exports what it found as one small file:
 | `owner_role`, `updated_by`, `version_date`, `last_reviewed`, `review_due` *(optional, kind `sop`)* | The SOP's owner role, the role that keeps it current, and its dates as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Roles only, never a person's name. |
 | `process_owner` *(optional, kind `process_summary`)* | The role accountable for the value stream end to end in this unit. |
 | `metrics` *(optional, kind `process_summary`)* | `steps`, `decisions`, `approvals`, `handoffs` (a step passing the work to a step in a different lane), `roles`, `rework_loops`, `work_min`, `wait_min`; since 2026-11-26 also `systems`, `handoffs_manual` (re-keyed, email or spreadsheet, paper, verbal), `off_system_steps` (D6), `no_record_steps` (D11) and `steps_differing` (steps differing from the reference unit's map). Numbers of zero or more only. |
-| `metrics` *(optional, kind `role_family`)* | `headcount` (0 = absent in this unit) and `job_titles`. One finding per family per unit file, `ref` = `RF-nn`. |
+| `metrics` *(optional, kind `role_family`)* | `headcount` (0 = absent in this unit) and `job_titles`. One finding per family per unit file, `ref` = `RF-nn`. Since 2026-12-02 (OM1) Org Modeling also sends `titles` (the job titles held in that unit, each at most 80 characters) and `anchor_refs` (the `RL-nnn` Compass roles matched to the family). Process Map Studio reads `titles` to name its lanes; the Compass ignores both, as it does any field it does not know. |
 | `controlled_copy` *(optional, kind `sop`)* | `true` or `false`: whether the copy in use is the controlled one. |
 | `steps_governed`, `steps_departing` *(optional, kind `sop`)* | Numbers: steps on the published map that cite this SOP, and how many of those are done differently from it. |
 | `accountable_contested` *(optional)* | `true` when the sources disagree about who is accountable, or two roles hold A. Counts only when exactly `true`. |
